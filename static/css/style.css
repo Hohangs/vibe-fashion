@@ -36,7 +36,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 /* 로그인 및 회원가입 화면 */
 .auth-page { min-height: 100vh; background: var(--paper); }
 .auth-main { display: flex; justify-content: center; padding: 72px 16px; }
-.auth-card { width: 100%; max-width: 460px; padding: 40px; background: #fff; box-shadow: 0 12px 40px rgba(26, 42, 74, .1); }
+.auth-card { width: 100%; max-width: 400px; padding: 40px; background: #fff; box-shadow: 0 12px 40px rgba(26, 42, 74, .1); }
 .auth-card h1 { margin: 24px 0 8px; font-size: 30px; font-weight: 800; }
 .auth-intro { margin-bottom: 28px; color: var(--muted); font-size: 14px; }
 .auth-form { display: flex; flex-direction: column; }
@@ -45,6 +45,7 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .auth-form input:focus-visible { outline: 2px solid var(--primary-navy); outline-offset: 2px; }
 .auth-hint { margin: -10px 0 20px; color: var(--muted); font-size: 12px; }
 .auth-submit { padding: 15px; border: 0; background: var(--accent); color: var(--ink); font-weight: 800; cursor: pointer; }
+.auth-form .auth-submit, .auth-card form .auth-submit { width: 100%; }
 .auth-submit:hover { background: #ff897c; }
 .auth-submit:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .auth-alert { padding: 12px; font-size: 13px; line-height: 1.6; }
@@ -52,6 +53,11 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .auth-success { background: #eaf5ee; color: #205a38; }
 .auth-switch { margin: 24px 0 0; color: var(--muted); font-size: 13px; }
 .auth-switch a { color: var(--ink); font-weight: 700; text-decoration: underline; }
+.auth-separator { margin: 8px 0; color: var(--muted); font-size: 13px; text-align: center; }
+.auth-social { display: flex; flex-direction: column; gap: 8px; }
+.auth-social-button { display: block; width: 100%; padding: 15px; font-size: 14px; font-weight: 700; text-align: center; }
+.auth-social-button.microsoft { background: #0078d4; color: #fff; }
+.auth-social-button.kakao { background: #fee500; color: #1a1a1a; }
 
 /* 히어로 문구와 버튼을 화면 중앙에 배치합니다. */
 .hero { background: linear-gradient(135deg, var(--primary-navy), #000); color: var(--text-light); }

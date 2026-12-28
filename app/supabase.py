@@ -1,13 +1,14 @@
 from flask import current_app
 from supabase import create_client
 from supabase.lib.client_options import SyncClientOptions
+from supabase_auth import SyncMemoryStorage
 
 
 class SupabaseConfigurationError(ValueError):
     pass
 
 
-def get_supabase_client():
+def get_supabase_client(storage=None):
     url = current_app.config["SUPABASE_URL"]
     key = current_app.config["SUPABASE_PUBLISHABLE_KEY"]
     if not url or not key or not key.startswith("sb_publishable_"):
@@ -20,7 +21,8 @@ def get_supabase_client():
         options=SyncClientOptions(
             auto_refresh_token=False,
             persist_session=False,
-            flow_type="implicit",
+            flow_type="pkce",
+            storage=storage if storage is not None else SyncMemoryStorage(),
             postgrest_client_timeout=10,
         ),
     )
