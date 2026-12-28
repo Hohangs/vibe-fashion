@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="나만의 감각을 완성하는 데일리 스타일, VIBE-FASHION">
+    <title>VIBE-FASHION | 일상에 새로운 감각을</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="announcement">YOUR EVERYDAY, YOUR VIBE <span>✳</span> 새로운 계절, 새로운 나를 만나보세요</div>
+
+    <header class="site-header">
+        <nav class="container navbar" aria-label="메인 메뉴">
+            <a class="brand" href="{{ url_for('main.index') }}">VIBE<span>-</span>FASHION<span class="brand-dot">.</span></a>
+            <div class="nav-links">
+                <a href="#collection">컬렉션</a>
+                <a href="#about">브랜드 소개</a>
+            </div>
+            <div class="account-nav">
+                {% if current_user %}
+                <span class="account-email">{{ current_user.email }}</span>
+                <form action="{{ url_for('auth.logout') }}" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="account-nav-link" type="submit">로그아웃</button>
+                </form>
+                {% else %}
+                <a class="account-nav-link" href="{{ url_for('auth.login') }}">로그인</a>
+                <a class="account-nav-link" href="{{ url_for('auth.signup') }}">회원가입</a>
+                {% endif %}
+            </div>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero" aria-labelledby="hero-title">
+            <div class="container hero-inner">
+                <div class="hero-copy">
+                    <p class="eyebrow"><span class="eyebrow-line"></span> THE EVERYDAY EDIT — 01</p>
+                    <h1 id="hero-title">당신의 일상을<br>스타일리시하게</h1>
+                    <p class="hero-description">평범한 하루를 특별하게 만드는 스타일.<br>당신다운 무드를 찾아보세요.</p>
+                    <a class="button-dark" href="#collection">지금 쇼핑하기 <span aria-hidden="true">↗</span></a>
+                    <div class="hero-bottom"><span>CURATED FOR YOU</span><span>SCROLL TO EXPLORE ↓</span></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="collection section-space" id="collection" aria-labelledby="collection-title">
+            <div class="container">
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow"><span class="eyebrow-line"></span> THE VIBE SELECTION</p>
+                        <h2 id="collection-title">Everyday favorites<span>.</span></h2>
+                        <p class="section-description">매일 손이 가는, 지금의 당신을 위한 아이템.</p>
+                    </div>
+                    <span class="collection-count">{{ "01" if products else "00" }} — {{ "%02d"|format(products|length) }} / OUR PICKS</span>
+                </div>
+                <div class="row g-3 g-lg-4">
+                    {% for product in products %}
+                    <div class="col-6 col-lg-3">
+                        <article class="product-card">
+                            <div class="product-image">
+                                <img src="{{ product.thumbnail_url or url_for('static', filename='images/product-placeholder.svg') }}" alt="{{ product.name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ url_for('static', filename='images/product-placeholder.svg') }}'">
+                                <span class="product-number">0{{ loop.index }}</span>
+                            </div>
+                            <div class="product-info">
+                                <p class="product-category">{{ product.categories.name if product.categories else 'FASHION' }}</p>
+                                <h3>{{ product.name }}</h3>
+                                <p class="product-price">
+                                    {% if product.sale_price is not none %}
+                                    <del class="original-price">{{ product.price|won }}</del>
+                                    <span class="sale-price">{{ product.sale_price|won }}</span>
+                                    {% else %}
+                                    {{ product.price|won }}
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </article>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% if product_error %}
+                <p class="example-notice" role="alert">{{ product_error }}</p>
+                {% elif not products %}
+                <p class="example-notice">현재 추천 상품이 없습니다.</p>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="about" id="about">
+            <div class="container about-inner">
+                <p class="eyebrow"><span class="eyebrow-line"></span> A LITTLE MORE ABOUT US</p>
+                <div>
+                    <h2>Wear your own vibe<span>.</span></h2>
+                    <p>유행보다 중요한 건 나다움.<br>VIBE-FASHION은 당신의 모든 일상에 어울리는 스타일을 제안합니다.</p>
+                </div>
+                <span class="about-mark" aria-hidden="true">✳</span>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <a class="brand" href="{{ url_for('main.index') }}">VIBE<span>-</span>FASHION<span class="brand-dot">.</span></a>
+            <p>일상에 새로운 감각을, VIBE-FASHION.</p>
+            <small>© VIBE-FASHION. ALL RIGHTS RESERVED.</small>
+        </div>
+    </footer>
+</body>
+</html>

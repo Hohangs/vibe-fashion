@@ -1,0 +1,7 @@
+Flask>=3.1,<4
+python-dotenv>=1,<2
+supabase>=2,<3
+supabase-auth>=2,<3
+postgrest>=2,<3
+httpx>=0.26,<0.29
+gunicorn>=23,<24

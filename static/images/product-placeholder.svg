@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="750" viewBox="0 0 600 750">
+  <rect width="600" height="750" fill="#e8ebf1"/>
+  <path d="M225 278l45-27h60l45 27 48 69-53 34-20-29v147H250V352l-20 29-53-34z" fill="none" stroke="#8b98ad" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M270 251c0 39 60 39 60 0" fill="none" stroke="#8b98ad" stroke-width="8"/>
+  <text x="300" y="565" fill="#657187" font-family="sans-serif" font-size="21" text-anchor="middle" letter-spacing="3">VIBE-FASHION</text>
+</svg>
