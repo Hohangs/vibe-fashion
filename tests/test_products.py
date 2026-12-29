@@ -48,7 +48,7 @@ class ProductTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         get_client.return_value.table.assert_called_once_with("products")
         query.assert_has_calls([
-            call.select("id,name,price,sale_price,thumbnail_url,categories(name)"),
+            call.select("id,name,price::text,sale_price::text,thumbnail_url,categories(name)"),
             call.eq("is_active", True),
             call.eq("is_featured", True),
             call.order("created_at", desc=True),
@@ -219,11 +219,11 @@ class ProductTests(unittest.TestCase):
             if request.url.path.endswith("/products"):
                 return httpx.Response(200, json=[{
                     "id": product_id, "name": "상품", "description": "설명",
-                    "thumbnail_url": None, "price": 1000, "sale_price": None,
+                    "thumbnail_url": None, "price": "1000.25", "sale_price": None,
                 }])
             if request.url.path.endswith("/product_options"):
                 if request.url.params.get("color"):
-                    rows = [{"id": "option-1", "size": "S", "stock": 3, "additional_price": 0}]
+                    rows = [{"id": "option-1", "size": "S", "stock": 3, "additional_price": "0.75"}]
                 else:
                     rows = [{"color": "블랙"}, {"color": "블랙"}]
                 return httpx.Response(200, headers={"Content-Range": f"0-{len(rows)-1}/{len(rows)}"}, json=rows)
@@ -241,12 +241,16 @@ class ProductTests(unittest.TestCase):
             api = self.client.get(f"/api/products/{product_id}/sizes", query_string={"color": "블랙"})
         self.assertEqual(page.status_code, 200)
         self.assertEqual(api.status_code, 200)
+        self.assertIn("1,000.25원", page.get_data(as_text=True))
         self.assertEqual(api.json[0]["option_id"], "option-1")
+        self.assertEqual(api.json[0]["additional_price"], "0.75")
         option_requests = [request for request in requests if request.url.path.endswith("/product_options")]
         product_requests = [request for request in requests if request.url.path.endswith("/products")]
         self.assertTrue(all(request.url.params["is_active"] == "eq.true" for request in product_requests))
         self.assertEqual(option_requests[1].url.params["product_id"], "eq." + product_id)
         self.assertEqual(option_requests[1].url.params["color"], "eq.블랙")
+        self.assertIn("additional_price::text", option_requests[1].url.params["select"])
+        self.assertTrue(all("price::text" in request.url.params["select"] for request in product_requests))
         self.assertIn("count=exact", option_requests[1].headers["prefer"])
         self.assertEqual(option_requests[1].headers["apikey"], "sb_publishable_test")
 

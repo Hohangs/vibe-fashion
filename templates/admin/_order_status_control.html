@@ -1,0 +1,16 @@
+{% from '_status_badges.html' import order_status with context %}
+{% macro status_control(order) -%}
+<div data-order-status>
+    <span data-badge>{{ order_status(order.status) }}</span>
+    {% set next_status = next_order_statuses.get(order.status) %}
+    {% if next_status %}
+    <form method="post" action="{{ url_for('admin.orders.update_status', order_id=order.id) }}" class="mt-2" data-status-form data-id="{{ order.id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="expected_status" value="{{ order.status }}">
+        <input type="hidden" name="next_status" value="{{ next_status }}">
+        <button type="submit" class="btn btn-sm btn-outline-primary">다음 단계로 · <span data-next-label>{{ order_statuses[next_status][0] }}</span></button>
+    </form>
+    {% endif %}
+    <p class="small text-danger mb-0" data-status-error role="alert"></p>
+</div>
+{%- endmacro %}

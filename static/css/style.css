@@ -31,6 +31,8 @@ a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .account-nav-link { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .account-nav-link:hover { color: #c74035; }
 .account-nav-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.admin-nav-button { padding: 6px 10px; border: 1px solid var(--ink); border-radius: 4px; }
+.admin-nav-button:hover { border-color: #c74035; }
 .account-email { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
 
 /* 로그인 및 회원가입 화면 */

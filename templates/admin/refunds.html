@@ -1,0 +1,79 @@
+{% from '_status_badges.html' import refund_status with context %}
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>환불 관리 | VIBE-FASHION</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body class="auth-page">
+    <header class="site-header">
+        <nav class="container navbar" aria-label="메인 메뉴">
+            <a class="brand" href="{{ url_for('main.index') }}">VIBE<span>-</span>FASHION<span class="brand-dot">.</span></a>
+            <a class="account-nav-link" href="{{ url_for('admin.index') }}">관리자 대시보드</a>
+        </nav>
+    </header>
+    <main class="container py-4">
+        <h1 class="h2 mb-3">환불 관리</h1>
+        <p>실습용 상태 처리입니다. 실제 결제 취소나 환불은 수행하지 않습니다.</p>
+        <nav aria-label="환불 처리 상태" class="mb-4">
+            <ul class="nav nav-tabs">
+                <li class="nav-item"><a class="nav-link{{ ' active' if active_tab == 'pending' else '' }}" {% if active_tab == 'pending' %}aria-current="page"{% endif %} href="{{ url_for('admin.refunds.index', tab='pending') }}">처리 대기</a></li>
+                <li class="nav-item"><a class="nav-link{{ ' active' if active_tab == 'completed' else '' }}" {% if active_tab == 'completed' %}aria-current="page"{% endif %} href="{{ url_for('admin.refunds.index', tab='completed') }}">처리 완료</a></li>
+            </ul>
+        </nav>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <caption>환불 신청 목록 (신청일 최신순, 한국 시간)</caption>
+                <thead><tr><th scope="col">주문번호</th><th scope="col">신청 분류·사유</th><th scope="col">신청일시</th><th scope="col">주문 총액</th><th scope="col">신청 금액</th><th scope="col">상태·처리</th></tr></thead>
+                <tbody>
+                    {% for refund in refunds %}
+                    <tr>
+                        <th scope="row">{{ refund.parent_order.order_number if refund.parent_order else '주문 확인 불가' }}</th>
+                        <td><strong>{{ refund.category }}</strong><br>{{ refund.reason }}</td>
+                        <td>{{ refund.display_date }}</td>
+                        <td>{{ refund.parent_order.total_amount|cart_won if refund.parent_order else '확인 불가' }}</td>
+                        <td>{{ refund.amount|cart_won }}</td>
+                        <td>
+                            {{ refund_status(refund.status) }}
+                            {% if refund.status == 'requested' and refund.parent_order and refund.parent_order.status == 'refund_requested' %}
+                            <form method="post" action="{{ url_for('admin.refunds.approve', refund_id=refund.id) }}" data-approve-form data-id="{{ refund.id }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-primary">승인</button>
+                            </form>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#reject-modal" data-url="{{ url_for('admin.refunds.reject', refund_id=refund.id) }}" data-id="{{ refund.id }}">반려</button>
+                            <p class="small text-danger mb-0" role="alert" data-approve-error></p>
+                            {% elif refund.status == 'requested' %}
+                            <p class="small text-danger mb-0">신청이 미완료이거나 주문 상태를 확인할 수 없습니다.</p>
+                            {% elif refund.status == 'rejected' %}
+                            <p class="small mb-0">반려 사유: {{ refund.admin_memo or '확인 불가' }}</p>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if not refunds %}<p>{{ '처리 대기 중인 신청이 없습니다.' if active_tab == 'pending' else '처리 완료된 신청이 없습니다.' }}</p>{% endif %}
+    </main>
+    <div class="modal fade" id="reject-modal" tabindex="-1" aria-labelledby="reject-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <form method="post" id="reject-form">
+                <div class="modal-header"><h2 class="modal-title fs-5" id="reject-title">환불 신청 반려</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button></div>
+                <div class="modal-body">
+                    <p>반려하면 주문이 배송완료 상태로 돌아갑니다. 실제 결제나 환불은 처리하지 않습니다.</p>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="form-label" for="admin-memo">반려 사유 (필수, 500자 이내)</label>
+                    <textarea class="form-control" id="admin-memo" name="admin_memo" rows="4" maxlength="500" required></textarea>
+                    <p class="small text-danger mt-2 mb-0" role="alert" data-reject-error></p>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">취소</button><button type="submit" class="btn btn-primary">반려하기</button></div>
+            </form>
+        </div></div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/admin_refunds.js') }}" defer></script>
+</body>
+</html>

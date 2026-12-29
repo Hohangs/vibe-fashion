@@ -7,12 +7,32 @@ const quantityStatus = document.getElementById("quantity-status");
 const total = document.getElementById("product-total");
 const cartButton = document.getElementById("add-to-cart");
 const cartStatus = document.getElementById("cart-status");
-const basePrice = Number(form.dataset.basePrice);
-const formatter = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 0 });
+const basePrice = parseMoney(form.dataset.basePrice);
 let requestNumber = 0;
 let controller;
 let optionsById = new Map();
 let adding = false;
+
+function parseMoney(value) {
+    const text = String(value);
+    if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
+    const [whole, fraction = ""] = text.split(".");
+    return { units: BigInt(whole + fraction), scale: fraction.length };
+}
+
+function formatMoney(value) {
+    const digits = value.units.toString().padStart(value.scale + 1, "0");
+    const whole = value.scale ? digits.slice(0, -value.scale) : digits;
+    const fraction = value.scale ? digits.slice(-value.scale).replace(/0+$/, "") : "";
+    return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction ? `.${fraction}` : "");
+}
+
+function sumForQuantity(first, second, quantity) {
+    const scale = Math.max(first.scale, second.scale);
+    const units = first.units * 10n ** BigInt(scale - first.scale)
+        + second.units * 10n ** BigInt(scale - second.scale);
+    return { units: units * BigInt(quantity), scale };
+}
 
 function resetSelection(message) {
     sizeSelect.replaceChildren(new Option(message, ""));
@@ -31,7 +51,7 @@ function updateTotal() {
     const option = optionsById.get(sizeSelect.value);
     const quantity = Number(quantityInput.value);
     const max = option ? Math.min(10, option.stock) : 0;
-    const valid = option && option.stock > 0 && Number.isFinite(basePrice)
+    const valid = option && option.stock > 0 && basePrice
         && quantityInput.value !== "" && Number.isInteger(quantity) && quantity >= 1 && quantity <= max;
     cartButton.disabled = !valid || adding;
     cartStatus.textContent = "";
@@ -44,7 +64,7 @@ function updateTotal() {
     quantityInput.disabled = false;
     quantityInput.max = String(max);
     quantityStatus.textContent = valid ? `최대 ${max}개까지 선택할 수 있습니다.` : `수량은 1개부터 ${max}개까지 입력해 주세요.`;
-    total.textContent = valid ? `${formatter.format((basePrice + option.additionalPrice) * quantity)}원` : "수량을 확인해 주세요";
+    total.textContent = valid ? `${formatMoney(sumForQuantity(basePrice, option.additionalPrice, quantity))}원` : "수량을 확인해 주세요";
 }
 
 colorSelect.addEventListener("change", async () => {
@@ -64,9 +84,9 @@ colorSelect.addEventListener("change", async () => {
         if (!response.ok || !Array.isArray(rows)) throw new Error("옵션 조회 실패");
         const options = rows.map((row) => {
             const stock = Number(row.stock);
-            const additionalPrice = Number(row.additional_price);
+            const additionalPrice = parseMoney(row.additional_price);
             if (row.option_id == null || row.size == null || row.size === "" || row.stock == null
-                || row.additional_price == null || !Number.isInteger(stock) || stock < 0 || !Number.isFinite(additionalPrice)) {
+                || row.additional_price == null || !Number.isInteger(stock) || stock < 0 || !additionalPrice) {
                 throw new Error("올바르지 않은 옵션");
             }
             return { id: String(row.option_id), size: String(row.size), stock, additionalPrice };
@@ -74,7 +94,7 @@ colorSelect.addEventListener("change", async () => {
         sizeSelect.replaceChildren(new Option("사이즈를 선택해 주세요", ""));
         for (const option of options) {
             optionsById.set(option.id, option);
-            const extra = option.additionalPrice === 0 ? "" : ` (${option.additionalPrice > 0 ? "+" : ""}${formatter.format(option.additionalPrice)}원)`;
+            const extra = option.additionalPrice.units === 0n ? "" : ` (+${formatMoney(option.additionalPrice)}원)`;
             const choice = new Option(`${option.size}${extra}${option.stock === 0 ? " (품절)" : ""}`, option.id);
             choice.disabled = option.stock === 0;
             sizeSelect.add(choice);

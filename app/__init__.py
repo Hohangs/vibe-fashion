@@ -1,7 +1,6 @@
 import os
 import logging
 from datetime import timedelta
-from decimal import Decimal
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
@@ -59,22 +58,25 @@ def create_app(test_config=None):
     from app.routes.main import main_bp
     from app.routes.cart import cart_bp
     from app.routes.order import order_bp
+    from app.routes.admin import admin_bp
     from app.cart_pricing import format_cart_won
+    from app.order_status import NEXT_ORDER_STATUSES, ORDER_STATUSES
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(cart_bp)
     app.register_blueprint(order_bp)
+    app.register_blueprint(admin_bp)
 
-    @app.template_filter("won")
-    def format_won(value):
-        return f"{Decimal(str(value)):,.0f}원"
-
+    app.add_template_filter(format_cart_won, "won")
     app.add_template_filter(format_cart_won, "cart_won")
 
     @app.context_processor
     def auth_context():
-        return {"current_user": session.get("user"), "csrf_token": csrf_token}
+        return {
+            "current_user": session.get("user"), "csrf_token": csrf_token,
+            "order_statuses": ORDER_STATUSES, "next_order_statuses": NEXT_ORDER_STATUSES,
+        }
 
     @app.after_request
     def protect_auth_responses(response):
@@ -83,6 +85,8 @@ def create_app(test_config=None):
         if (request.path.startswith("/auth/") or request.path == "/mypage" or request.path.startswith("/mypage/")
                 or request.path == "/cart" or request.path.startswith("/cart/")
                 or request.path.startswith("/order/")
+                or request.path == "/admin" or request.path.startswith("/admin/")
+                or (request.path == "/" and (session.get("user") or session.get("credentials")))
                 or (request.path.startswith("/products/") and session.get("user"))):
             response.headers["Cache-Control"] = "no-store"
             response.headers["Referrer-Policy"] = "no-referrer"

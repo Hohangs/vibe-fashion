@@ -52,7 +52,8 @@ class AuthTests(unittest.TestCase):
         self.provider.auth.exchange_code_for_session.return_value = self.result
         self.provider.auth.set_session.return_value = self.result
         self.provider.table.return_value.select.return_value.eq.return_value.maybe_single.return_value.execute.return_value.data = {
-            "email": self.user.email, "full_name": "사용자", "phone": None, "grade": "BRONZE",
+            "id": self.user.id, "email": self.user.email, "full_name": "사용자", "phone": None,
+            "grade": "BRONZE", "role": "customer",
         }
         history = self.provider.table.return_value.select.return_value.eq.return_value.order.return_value.order.return_value.range.return_value.execute.return_value
         history.data = []
@@ -563,7 +564,7 @@ print('ok')
         self.assertNotIn('name="email"', html)
         self.assertNotIn('name="grade"', html)
         self.assertIn('href="/mypage">마이페이지</a>', home.get_data(as_text=True))
-        self.provider.table.return_value.select.assert_any_call("email,full_name,phone,grade")
+        self.provider.table.return_value.select.assert_any_call("id,email,full_name,phone,grade,role")
         self.provider.table.return_value.select.return_value.eq.assert_any_call("id", "user-1")
 
     def test_mypage_profile_missing_and_lookup_error_are_distinct(self):
@@ -629,7 +630,7 @@ print('ok')
             token = self.token(self.client, "/mypage")
             saved = self.client.post("/mypage", data={
                 "csrf_token": token, "full_name": " 홍길동 ", "phone": " 010-1234-5678 ",
-                "id": "user-2", "email": "other@example.com", "grade": "VIP",
+                "id": "user-2", "email": "other@example.com", "grade": "VIP", "role": "admin",
             })
             self.assertEqual(saved.location, "/mypage")
             page = self.client.get("/mypage")
@@ -811,7 +812,8 @@ print('ok')
                     "expires_in": 3600, "token_type": "bearer", "user": user,
                 })
             if request.url.path.endswith("/rest/v1/profiles"):
-                return httpx.Response(200, json=[{"email": self.user.email, "full_name": None, "phone": None, "grade": "BRONZE"}])
+                return httpx.Response(200, json=[{"id": user_id, "email": self.user.email,
+                                                 "full_name": None, "phone": None, "grade": "BRONZE"}])
             if request.url.path.endswith(("/rest/v1/orders", "/rest/v1/refunds")):
                 return httpx.Response(200, headers={"Content-Range": "*/0"}, json=[])
             raise AssertionError("Unexpected mocked API request")

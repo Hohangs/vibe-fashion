@@ -346,6 +346,40 @@ class OrderTests(unittest.TestCase):
                 }).status_code, 404)
         self.assertEqual([row["quantity"] for row in self.provider.tables["carts"]], [2, 1])
 
+    def test_admin_navigation_tracks_verified_profile_role_on_both_pages(self):
+        self.assertNotIn("관리자 페이지", self.client.get("/").get_data(as_text=True))
+        self.assertEqual(self.client.get("/mypage").location, "/auth/login")
+        self.login()
+        profile = self.provider.tables["profiles"][0]
+        profile["role"] = "admin"
+        for path in ("/", "/mypage"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('href="/admin">관리자 페이지</a>', response.get_data(as_text=True))
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertEqual(self.client.get("/admin").status_code, 200)
+        profile["role"] = "customer"
+        with self.client.session_transaction() as state:
+            state["user"]["role"] = "admin"
+            state.modified = True
+        for path in ("/?role=admin", "/mypage?role=admin"):
+            self.assertNotIn("관리자 페이지", self.client.get(path).get_data(as_text=True))
+        self.assertEqual(self.client.get("/admin").status_code, 403)
+
+    def test_admin_navigation_hides_on_profile_failure_and_explains_error(self):
+        self.login()
+        self.provider.fail_stage = ("user", "profiles", "select")
+        with self.assertLogs(self.app.logger, level="WARNING") as logs:
+            home = self.client.get("/")
+            mypage = self.client.get("/mypage")
+        self.assertEqual(home.status_code, 200)
+        self.assertEqual(mypage.status_code, 503)
+        self.assertNotIn("관리자 페이지", home.get_data(as_text=True))
+        self.assertNotIn("관리자 페이지", mypage.get_data(as_text=True))
+        self.assertIn("관리자 메뉴를 확인하지 못했습니다", home.get_data(as_text=True))
+        self.assertIn("프로필 정보를 불러오지 못했습니다", mypage.get_data(as_text=True))
+        self.assertNotIn("private-error-marker", " ".join(logs.output))
+
     def test_history_displays_snapshot_statuses_and_only_owned_data(self):
         self.login()
         statuses = ("pending", "paid", "preparing", "shipped", "delivered", "refund_requested", "refunded", "cancelled")

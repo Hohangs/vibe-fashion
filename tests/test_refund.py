@@ -149,6 +149,26 @@ class RefundTests(unittest.TestCase):
         self.assertIn('value="사이즈불일치" data-amount="12,000원"', html)
         self.assertIn('value="기타" data-amount="12,000원"', html)
 
+    def test_rejection_reason_is_visible_and_escaped_in_both_customer_tabs(self):
+        self.login()
+        self.provider.tables["refunds"] = [
+            {"id": str(uuid4()), "order_id": ORDER, "profile_id": USER, "status": "rejected",
+             "category": "기타", "reason": "사유", "amount": "12000",
+             "admin_memo": "<script>반려 사유</script>", "created_at": "2026-02-01T00:00:00+00:00"},
+            {"id": str(uuid4()), "order_id": OTHER_ORDER, "profile_id": OTHER, "status": "rejected",
+             "category": "기타", "reason": "사유", "amount": "12000",
+             "admin_memo": "타인에게만 보이는 사유", "created_at": "2026-02-01T00:00:00+00:00"},
+        ]
+        for tab in ("orders", "refunds"):
+            with self.subTest(tab=tab):
+                response = self.client.get(f"/mypage?tab={tab}")
+                self.assertEqual(response.status_code, 200)
+                html = response.get_data(as_text=True)
+                self.assertIn("&lt;script&gt;반려 사유&lt;/script&gt;", html)
+                self.assertNotIn("<script>반려 사유</script>", html)
+                self.assertNotIn("타인에게만 보이는 사유", html)
+                self.assertIn("반려됨", html)
+
     def test_all_categories_save_only_allowed_columns_and_use_admin_rpc(self):
         for category, expected in (("단순변심", "12000"), ("상품불량", "15000"), ("배송오류", "15000"),
                                    ("사이즈불일치", "12000"), ("기타", "12000")):

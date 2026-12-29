@@ -21,11 +21,13 @@ _product_errors = (APIError, AuthError, httpx.HTTPError, SupabaseException, Valu
 def index():
     products = []
     product_error = None
+    is_admin = False
+    role_error = None
     try:
         client = get_supabase_client()
         response = (
             client.table("products")
-            .select("id,name,price,sale_price,thumbnail_url,categories(name)")
+            .select("id,name,price::text,sale_price::text,thumbnail_url,categories(name)")
             .eq("is_active", True)
             .eq("is_featured", True)
             .order("created_at", desc=True)
@@ -37,7 +39,18 @@ def index():
     except (APIError, AuthError, httpx.HTTPError, SupabaseException, ValueError) as exc:
         current_app.logger.error("상품 조회에 실패했습니다. 오류 유형: %s", type(exc).__name__)
         product_error = "상품을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
-    return render_template("index.html", products=products, product_error=product_error)
+    if session.get("user") or session.get("credentials"):
+        try:
+            user_client, user = _restore_current_user()
+            profile = _profile_for_user(user_client, str(user.id), "id,role")
+            is_admin = bool(profile and profile.get("role") == "admin")
+        except _product_errors as exc:
+            current_app.logger.warning("관리자 메뉴 권한 확인 실패: %s", type(exc).__name__)
+            role_error = "관리자 메뉴를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요."
+    return render_template(
+        "index.html", products=products, product_error=product_error,
+        is_admin=is_admin, role_error=role_error,
+    )
 
 
 def _product_uuid(value):
@@ -49,7 +62,7 @@ def _product_uuid(value):
 
 def _active_product(client, product_id):
     response = (
-        client.table("products").select("id,name,description,thumbnail_url,price,sale_price")
+        client.table("products").select("id,name,description,thumbnail_url,price::text,sale_price::text")
         .eq("id", product_id).eq("is_active", True).maybe_single().execute()
     )
     return response.data if response else None
@@ -101,7 +114,7 @@ def product_sizes(product_id):
         client = get_supabase_client()
         if _active_product(client, product_id) is None:
             return jsonify(error="상품을 찾을 수 없거나 판매가 종료되었습니다."), 404
-        rows = _product_options(client, product_id, "id,size,stock,additional_price", color=colors[0])
+        rows = _product_options(client, product_id, "id,size,stock,additional_price::text", color=colors[0])
         sizes = [
             {"option_id": row["id"], "size": row["size"], "stock": row["stock"],
              "additional_price": row["additional_price"]}
@@ -142,6 +155,14 @@ def _restore_current_user():
     return client, result.user
 
 
+def _profile_for_user(client, user_id, columns):
+    response = client.table("profiles").select(columns).eq("id", user_id).maybe_single().execute()
+    profile = response.data if response else None
+    if profile is not None and (not isinstance(profile, dict) or str(profile.get("id")) != user_id):
+        raise ValueError("프로필 소유자를 확인할 수 없습니다.")
+    return profile
+
+
 def _session_failure(exc):
     if isinstance(exc, AuthApiError) and exc.status in (400, 401, 403):
         return expire_login()
@@ -157,10 +178,10 @@ def _password_change_allowed(user):
     )
 
 
-def _history_rows(query):
+def _history_rows(query_factory):
     rows = []
     while True:
-        response = query.range(len(rows), len(rows) + 999).execute()
+        response = query_factory().range(len(rows), len(rows) + 999).execute()
         if not isinstance(response.count, int) or not isinstance(response.data, list):
             raise ValueError("내역의 전체 개수를 확인하지 못했습니다.")
         if not response.data and len(rows) < response.count:
@@ -181,7 +202,7 @@ def _history_date(value):
 
 def _order_history(client, user_id):
     orders = _history_rows(
-        client.table("orders").select(
+        lambda: client.table("orders").select(
             "id,profile_id,order_number,status,created_at,total_amount::text,shipping_fee::text", count="exact"
         ).eq("profile_id", user_id).order("created_at", desc=True).order("id", desc=True)
     )
@@ -197,7 +218,7 @@ def _order_history(client, user_id):
         by_id[str(order["id"])] = order
     if orders:
         items = _history_rows(
-            client.table("order_items").select(
+            lambda: client.table("order_items").select(
                 "id,order_id,product_name,color,size,quantity,price::text,owner_order:orders!inner(profile_id)",
                 count="exact",
             ).eq("owner_order.profile_id", user_id).order("order_id").order("id")
@@ -213,8 +234,8 @@ def _order_history(client, user_id):
 
 def _refund_history(client, user_id):
     refunds = _history_rows(
-        client.table("refunds").select(
-            "id,profile_id,order_id,category,reason,created_at,status,amount::text,"
+        lambda: client.table("refunds").select(
+            "id,profile_id,order_id,category,reason,created_at,status,amount::text,admin_memo,"
             "parent_order:orders!refunds_order_id_fkey(order_number,profile_id)",
             count="exact",
         ).eq("profile_id", user_id).order("created_at", desc=True).order("id", desc=True)
@@ -335,11 +356,7 @@ def _profile_page(client, user_id, can_change_password):
                 status = 503
 
     try:
-        response = (
-            client.table("profiles").select("email,full_name,phone,grade")
-            .eq("id", user_id).maybe_single().execute()
-        )
-        profile = response.data if response else None
+        profile = _profile_for_user(client, user_id, "id,email,full_name,phone,grade,role")
     except (APIError, httpx.HTTPError, SupabaseException, ValueError) as exc:
         current_app.logger.warning("프로필 조회 실패: %s", type(exc).__name__)
         profile_error = "프로필 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."
@@ -366,8 +383,10 @@ def _profile_page(client, user_id, can_change_password):
             existing = by_order.get(str(order["id"]), [])
             order["refund_recovery"] = existing[0] if len(existing) == 1 and existing[0]["status"] == "requested" else None
             order["refund_blocked"] = bool(existing) and not order["refund_recovery"]
+            order["refund_decisions"] = [refund for refund in existing if refund["status"] in ("approved", "rejected")]
     return render_template(
         "auth/mypage.html", profile=profile, profile_error=profile_error,
+        is_admin=bool(profile and profile.get("role") == "admin"),
         save_error=save_error, form_values=form_values, can_change_password=can_change_password,
         orders=orders, orders_error=orders_error, refunds=refunds, refunds_error=refunds_error,
         active_tab=request.args.get("tab") if request.args.get("tab") in ("orders", "refunds") else "profile",
