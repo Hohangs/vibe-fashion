@@ -26,3 +26,14 @@ def get_supabase_client(storage=None):
             postgrest_client_timeout=10,
         ),
     )
+
+
+def get_server_supabase_client():
+    url = current_app.config["SUPABASE_URL"]
+    key = current_app.config["SUPABASE_SECRET_KEY"]
+    if not url or not key or not key.startswith("sb_secret_"):
+        raise SupabaseConfigurationError("모의 결제 서버 설정을 확인해 주세요.")
+    return create_client(
+        url, key,
+        options=SyncClientOptions(auto_refresh_token=False, persist_session=False, postgrest_client_timeout=10),
+    )

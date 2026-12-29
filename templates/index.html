@@ -19,6 +19,7 @@
                 <a href="#about">브랜드 소개</a>
             </div>
             <div class="account-nav">
+                <a class="account-nav-link" href="{{ url_for('cart.index') }}">장바구니</a>
                 {% if current_user %}
                 <span class="account-email">{{ current_user.email }}</span>
                 <a class="account-nav-link" href="{{ url_for('main.mypage') }}">마이페이지</a>
@@ -66,22 +67,26 @@
                     {% for product in products %}
                     <div class="col-6 col-lg-3">
                         <article class="product-card">
-                            <div class="product-image">
-                                <img src="{{ product.thumbnail_url or url_for('static', filename='images/product-placeholder.svg') }}" alt="{{ product.name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ url_for('static', filename='images/product-placeholder.svg') }}'">
-                                <span class="product-number">0{{ loop.index }}</span>
-                            </div>
-                            <div class="product-info">
-                                <p class="product-category">{{ product.categories.name if product.categories else 'FASHION' }}</p>
-                                <h3>{{ product.name }}</h3>
-                                <p class="product-price">
-                                    {% if product.sale_price is not none %}
-                                    <del class="original-price">{{ product.price|won }}</del>
-                                    <span class="sale-price">{{ product.sale_price|won }}</span>
-                                    {% else %}
-                                    {{ product.price|won }}
-                                    {% endif %}
-                                </p>
-                            </div>
+                            <a class="product-card-link" href="{{ url_for('main.product_detail', product_id=product.id) }}" aria-label="{{ product.name }} 상세 보기">
+                                <div class="product-image">
+                                    <img src="{{ product.thumbnail_url or url_for('static', filename='images/product-placeholder.svg') }}" alt="{{ product.name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ url_for('static', filename='images/product-placeholder.svg') }}'">
+                                    <span class="product-number">0{{ loop.index }}</span>
+                                </div>
+                                <div class="product-info">
+                                    <p class="product-category">{{ product.categories.name if product.categories else 'FASHION' }}</p>
+                                    <h3>{{ product.name }}</h3>
+                                    <p class="product-price">
+                                        <span class="price-label">정가</span>
+                                        {% if product.sale_price is not none %}
+                                        <del class="original-price">{{ product.price|won }}</del>
+                                        {% else %}
+                                        <span class="original-price">{{ product.price|won }}</span>
+                                        {% endif %}
+                                        <span class="price-label">판매가</span>
+                                        <span class="sale-price">{{ (product.sale_price if product.sale_price is not none else product.price)|won }}</span>
+                                    </p>
+                                </div>
+                            </a>
                         </article>
                     </div>
                     {% endfor %}

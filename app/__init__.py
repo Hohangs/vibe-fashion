@@ -8,14 +8,14 @@ from dotenv import load_dotenv
 from flask import Flask, session
 
 
-def _boolean_setting(value):
+def _boolean_setting(value, name="SESSION_COOKIE_SECURE"):
     if isinstance(value, bool):
         return value
     if value.lower() == "true":
         return True
     if value.lower() == "false":
         return False
-    raise ValueError("SESSION_COOKIE_SECURE는 true 또는 false여야 합니다.")
+    raise ValueError(f"{name}는 true 또는 false여야 합니다.")
 
 
 def create_app(test_config=None):
@@ -26,6 +26,8 @@ def create_app(test_config=None):
     app.config.update(
         SUPABASE_URL=os.getenv("SUPABASE_URL", ""),
         SUPABASE_PUBLISHABLE_KEY=os.getenv("SUPABASE_PUBLISHABLE_KEY", ""),
+        SUPABASE_SECRET_KEY=os.getenv("SUPABASE_SECRET_KEY", ""),
+        ENABLE_MOCK_PAYMENT=_boolean_setting(os.getenv("ENABLE_MOCK_PAYMENT", "false"), "ENABLE_MOCK_PAYMENT"),
         SITE_URL=os.getenv("SITE_URL", "http://localhost:5000").rstrip("/"),
         SESSION_DATABASE_PATH=os.getenv("SESSION_DATABASE_PATH") or os.path.join(app.instance_path, "sessions.sqlite3"),
         SESSION_COOKIE_HTTPONLY=True,
@@ -38,6 +40,7 @@ def create_app(test_config=None):
         app.config.update(test_config)
     app.config["SITE_URL"] = app.config["SITE_URL"].rstrip("/")
     app.config["SESSION_COOKIE_SECURE"] = _boolean_setting(app.config["SESSION_COOKIE_SECURE"])
+    app.config["ENABLE_MOCK_PAYMENT"] = _boolean_setting(app.config["ENABLE_MOCK_PAYMENT"], "ENABLE_MOCK_PAYMENT")
     site = urlsplit(app.config["SITE_URL"])
     if site.scheme not in ("http", "https") or not site.hostname or site.username or site.password or site.query or site.fragment:
         raise ValueError("SITE_URL은 유효한 HTTP(S) 주소여야 합니다.")
@@ -54,13 +57,20 @@ def create_app(test_config=None):
 
     from app.routes.auth import auth_bp, csrf_token
     from app.routes.main import main_bp
+    from app.routes.cart import cart_bp
+    from app.routes.order import order_bp
+    from app.cart_pricing import format_cart_won
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp, url_prefix="/auth")
+    app.register_blueprint(cart_bp)
+    app.register_blueprint(order_bp)
 
     @app.template_filter("won")
     def format_won(value):
         return f"{Decimal(str(value)):,.0f}원"
+
+    app.add_template_filter(format_cart_won, "cart_won")
 
     @app.context_processor
     def auth_context():
@@ -70,7 +80,10 @@ def create_app(test_config=None):
     def protect_auth_responses(response):
         from flask import request
 
-        if request.path.startswith("/auth/") or request.path == "/mypage":
+        if (request.path.startswith("/auth/") or request.path == "/mypage" or request.path.startswith("/mypage/")
+                or request.path == "/cart" or request.path.startswith("/cart/")
+                or request.path.startswith("/order/")
+                or (request.path.startswith("/products/") and session.get("user"))):
             response.headers["Cache-Control"] = "no-store"
             response.headers["Referrer-Policy"] = "no-referrer"
         return response

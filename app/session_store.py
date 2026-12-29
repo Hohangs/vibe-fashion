@@ -73,6 +73,10 @@ class SQLiteSessionInterface(SessionInterface):
                 "CREATE TABLE IF NOT EXISTS auth_flows "
                 "(id TEXT PRIMARY KEY, kind TEXT NOT NULL, payload BLOB NOT NULL, expires INTEGER NOT NULL)"
             )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS order_guards "
+                "(profile_hash TEXT PRIMARY KEY, order_number TEXT NOT NULL, created INTEGER NOT NULL)"
+            )
 
     def _seal(self, value):
         return _cipher(current_app.secret_key).encrypt(_serializer.dumps(value).encode("utf-8"))
@@ -179,12 +183,27 @@ class SQLiteSessionInterface(SessionInterface):
             current_app.logger.warning("저장된 인증 흐름을 확인할 수 없습니다.")
             return None
 
+    def claim_order(self, profile_id, order_number):
+        with _database(self.path) as db:
+            cursor = db.execute(
+                "INSERT OR IGNORE INTO order_guards (profile_hash, order_number, created) VALUES (?, ?, ?)",
+                (_identifier(profile_id), order_number, int(time.time())),
+            )
+            return cursor.rowcount == 1
+
+    def release_order(self, profile_id, order_number):
+        with _database(self.path) as db:
+            db.execute(
+                "DELETE FROM order_guards WHERE profile_hash=? AND order_number=?",
+                (_identifier(profile_id), order_number),
+            )
+
 
 class SensitiveQueryFilter(logging.Filter):
     def filter(self, record):
         message = record.getMessage()
         record.msg = re.sub(
-            r"(/auth/(?:callback|confirm|reset-password))\?[^\s\"']+",
+            r"(/auth/(?:callback|confirm|reset-password)|/mypage/change-password)\?[^\s\"']+",
             r"\1?[REDACTED]",
             message,
         )

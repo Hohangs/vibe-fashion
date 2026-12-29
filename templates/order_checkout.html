@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>주문서 | VIBE-FASHION</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    <script src="{{ url_for('static', filename='js/order.js') }}" defer></script>
+</head>
+<body>
+    <header class="site-header">
+        <nav class="container navbar" aria-label="메인 메뉴">
+            <a class="brand" href="{{ url_for('main.index') }}">VIBE<span>-</span>FASHION<span class="brand-dot">.</span></a>
+            <div class="account-nav">
+                <a class="account-nav-link" href="{{ url_for('cart.index') }}">장바구니</a>
+                <a class="account-nav-link" href="{{ url_for('main.mypage') }}">마이페이지</a>
+            </div>
+        </nav>
+    </header>
+    <main class="container cart-page">
+        <h1>주문서</h1>
+        <p>수업용 모의 결제입니다. 실제 결제는 이루어지지 않습니다.</p>
+        {% if error %}<p class="auth-alert auth-error" role="alert">{{ error }}</p>{% endif %}
+        {% if not enabled %}<p class="auth-alert auth-error" role="alert">모의 결제가 꺼져 있거나 로컬 실습 환경이 아닙니다.</p>{% endif %}
+        <section aria-labelledby="order-items-title">
+            <h2 id="order-items-title" class="order-heading">주문 상품</h2>
+            {% for item in cart["items"] %}
+            <article class="cart-item">
+                <div class="cart-item-info">
+                    <h2>{{ item.product.name }}</h2>
+                    <p>{{ item.option.color }} / {{ item.option.size }} · {{ item.quantity }}개</p>
+                    <p>단가 {{ item.unit_price|cart_won }}</p>
+                </div>
+                <p class="cart-line-total">소계 <strong>{{ item.subtotal|cart_won }}</strong></p>
+            </article>
+            {% endfor %}
+        </section>
+        <section class="cart-summary" aria-labelledby="order-totals-title">
+            <h2 id="order-totals-title">결제 예정 금액</h2>
+            <dl>
+                <div><dt>상품 금액</dt><dd>{{ cart.subtotal|cart_won }}</dd></div>
+                <div><dt>배송비</dt><dd>{{ cart.shipping_fee|cart_won }}</dd></div>
+                <div class="cart-grand-total"><dt>합계</dt><dd>{{ cart.total|cart_won }}</dd></div>
+            </dl>
+        </section>
+        <form class="auth-form order-form" id="order-form" action="{{ url_for('order.create') }}" method="post">
+            <h2 class="order-heading">배송 정보</h2>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="submission_id" value="{{ flow }}">
+            <label for="recipient_name">수령인</label>
+            <input id="recipient_name" name="recipient_name" value="{{ values.recipient_name or '' }}" maxlength="100" autocomplete="name" required>
+            <label for="recipient_phone">휴대폰</label>
+            <input id="recipient_phone" name="recipient_phone" type="tel" value="{{ values.recipient_phone or '' }}" pattern="010-[0-9]{4}-[0-9]{4}" placeholder="010-0000-0000" autocomplete="tel" required>
+            <label for="shipping_address">주소</label>
+            <input id="shipping_address" name="shipping_address" value="{{ values.shipping_address or '' }}" minlength="5" maxlength="500" autocomplete="street-address" required>
+            <label for="memo">배송 메모 (선택)</label>
+            <textarea id="memo" name="memo" maxlength="500" rows="3">{{ values.memo or '' }}</textarea>
+            <p class="order-hint">현재 주문에는 메모가 저장되지 않습니다.</p>
+            <button class="auth-submit cart-checkout" type="submit" {% if not enabled %}disabled{% endif %}>모의 결제하기</button>
+        </form>
+    </main>
+</body>
+</html>

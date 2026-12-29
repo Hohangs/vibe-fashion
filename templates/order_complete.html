@@ -1,0 +1,50 @@
+<!doctype html>
+{% from '_status_badges.html' import order_status %}
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>주문 완료 | VIBE-FASHION</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <header class="site-header">
+        <nav class="container navbar" aria-label="메인 메뉴">
+            <a class="brand" href="{{ url_for('main.index') }}">VIBE<span>-</span>FASHION<span class="brand-dot">.</span></a>
+            <a class="account-nav-link" href="{{ url_for('main.index') }}">쇼핑 계속하기 ↗</a>
+        </nav>
+    </header>
+    <main class="container cart-page">
+        <h1>모의 결제 완료</h1>
+        <p>실제 결제는 이루어지지 않았습니다. 배송 상태는 마이페이지의 주문 내역에서 확인해 주세요.</p>
+        <section class="cart-summary">
+            <h2>주문 정보</h2>
+            <dl>
+                <div><dt>주문번호</dt><dd>{{ order.order_number }}</dd></div>
+                <div><dt>상태</dt><dd>{{ order_status(order.status) }} (모의)</dd></div>
+                <div><dt>수령인</dt><dd>{{ order.recipient_name }}</dd></div>
+                <div><dt>휴대폰</dt><dd>{{ order.recipient_phone }}</dd></div>
+                <div><dt>배송지</dt><dd>{{ order.shipping_address }}</dd></div>
+                <div><dt>배송비</dt><dd>{{ order.shipping_fee|cart_won }}</dd></div>
+                <div class="cart-grand-total"><dt>합계</dt><dd>{{ order.total_amount|cart_won }}</dd></div>
+            </dl>
+        </section>
+        <section aria-labelledby="complete-items-title">
+            <h2 id="complete-items-title" class="order-heading">주문 당시 상품</h2>
+            {% for item in items %}
+            <article class="cart-item">
+                <div class="cart-item-info">
+                    <h2>{{ item.product_name }}</h2>
+                    <p>{{ item.color }} / {{ item.size }} · {{ item.quantity }}개</p>
+                    <p>주문 당시 단가 {{ item.price|cart_won }}</p>
+                </div>
+                <p class="cart-line-total">소계 <strong>{{ item.subtotal|cart_won }}</strong></p>
+            </article>
+            {% endfor %}
+        </section>
+        <a class="auth-submit cart-checkout" href="{{ url_for('main.mypage', tab='orders') }}">마이페이지</a>
+        <a class="cart-continue" href="{{ url_for('main.index') }}">쇼핑 계속하기 ↗</a>
+    </main>
+</body>
+</html>

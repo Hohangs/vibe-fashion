@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ product.name }} | VIBE-FASHION</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    <script src="{{ url_for('static', filename='js/product-detail.js') }}" defer></script>
+</head>
+<body>
+    <header class="site-header">
+        <nav class="container navbar" aria-label="메인 메뉴">
+            <a class="brand" href="{{ url_for('main.index') }}">VIBE<span>-</span>FASHION<span class="brand-dot">.</span></a>
+            <div class="account-nav">
+                <a class="account-nav-link" href="{{ url_for('main.index') }}">쇼핑 계속하기 ↗</a>
+                <a class="account-nav-link" href="{{ url_for('cart.index') }}">장바구니</a>
+                {% if current_user %}
+                <a class="account-nav-link" href="{{ url_for('main.mypage') }}">마이페이지</a>
+                <form action="{{ url_for('auth.logout') }}" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="account-nav-link" type="submit">로그아웃</button>
+                </form>
+                {% else %}
+                <a class="account-nav-link" href="{{ url_for('auth.login') }}">로그인</a>
+                <a class="account-nav-link" href="{{ url_for('auth.signup') }}">회원가입</a>
+                {% endif %}
+            </div>
+        </nav>
+    </header>
+    <main class="container product-detail">
+        <a class="product-back" href="{{ url_for('main.index') }}#collection">← 상품 목록으로</a>
+        <div class="row g-4 g-lg-5">
+            <div class="col-12 col-md-6">
+                <div class="product-detail-image">
+                    <img src="{{ product.thumbnail_url or url_for('static', filename='images/product-placeholder.svg') }}" alt="{{ product.name }}" onerror="this.onerror=null;this.src='{{ url_for('static', filename='images/product-placeholder.svg') }}'">
+                </div>
+            </div>
+            <div class="col-12 col-md-6">
+                <section class="product-detail-info" aria-labelledby="product-name">
+                    <p class="eyebrow"><span class="eyebrow-line"></span> THE VIBE SELECTION</p>
+                    <h1 id="product-name">{{ product.name }}</h1>
+                    <p class="product-description">{{ product.description or '상품 설명이 준비 중입니다.' }}</p>
+                    <dl class="detail-prices">
+                        <div>
+                            <dt>정가</dt>
+                            <dd>{% if product.sale_price is not none %}<del>{{ product.price|won }}</del>{% else %}{{ product.price|won }}{% endif %}</dd>
+                        </div>
+                        <div>
+                            <dt>판매가</dt>
+                            <dd class="sale-price">{{ (product.sale_price if product.sale_price is not none else product.price)|won }}</dd>
+                        </div>
+                    </dl>
+                    <form id="product-options" class="detail-options" action="{{ url_for('cart.add') }}" method="post"
+                          data-sizes-url="{{ url_for('main.product_sizes', product_id=product.id) }}"
+                          data-base-price="{{ product.sale_price if product.sale_price is not none else product.price }}"
+                          data-login-url="{{ url_for('auth.login') }}">
+                        <input type="hidden" name="product_id" value="{{ product.id }}">
+                        {% if current_user %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+                        <label for="product-color">색상</label>
+                        <select id="product-color" name="color" class="form-select" {% if not colors %}disabled{% endif %}>
+                            <option value="">색상을 선택해 주세요</option>
+                            {% for color in colors %}<option value="{{ color }}">{{ color }}</option>{% endfor %}
+                        </select>
+                        <label for="product-size">사이즈</label>
+                        <select id="product-size" name="option_id" class="form-select" disabled>
+                            <option value="">색상을 먼저 선택해 주세요</option>
+                        </select>
+                        <p id="option-status" class="detail-hint" role="status" aria-live="polite">{% if not colors %}현재 선택할 수 있는 색상이 없습니다.{% endif %}</p>
+                        <label for="product-quantity">수량</label>
+                        <input id="product-quantity" class="form-control" name="quantity" type="number" min="1" max="10" step="1" value="1" disabled>
+                        <p id="quantity-status" class="detail-hint" role="status" aria-live="polite"></p>
+                        <div class="detail-total"><span>총 상품금액</span><strong id="product-total" aria-live="polite">옵션을 선택해 주세요</strong></div>
+                        <button id="add-to-cart" class="auth-submit" type="submit" disabled>장바구니 담기</button>
+                        <p id="cart-status" class="detail-hint" role="status" aria-live="polite"></p>
+                        <noscript><p class="auth-alert auth-error">옵션을 선택하려면 자바스크립트를 켜 주세요.</p></noscript>
+                    </form>
+                </section>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

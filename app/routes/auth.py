@@ -50,6 +50,13 @@ def login_required(view):
     return wrapped
 
 
+def expire_login():
+    session.clear()
+    flash("로그인 세션이 만료되었습니다. 다시 로그인해 주세요.", "error")
+    current_app.session_interface.regenerate(session)
+    return redirect(url_for("auth.login"))
+
+
 def _site_url(endpoint):
     return current_app.config["SITE_URL"] + url_for(endpoint)
 
@@ -104,7 +111,7 @@ def _verified_user(client, result):
     return checked.user
 
 
-def _start_login(user, auth_session):
+def _start_login(user, auth_session, password_authenticated=False):
     session.clear()
     current_app.session_interface.regenerate(session)
     session.permanent = True
@@ -113,6 +120,8 @@ def _start_login(user, auth_session):
         "access_token": auth_session.access_token,
         "refresh_token": auth_session.refresh_token,
     }
+    if password_authenticated:
+        session["password_login_user_id"] = str(user.id)
 
 
 def _exchange(kind):
@@ -206,7 +215,7 @@ def login():
                     error = "이메일 인증을 완료한 뒤 로그인해 주세요."
                 else:
                     user = _verified_user(client, result)
-                    _start_login(user, result.session)
+                    _start_login(user, result.session, password_authenticated=True)
                     return redirect(url_for("main.mypage"))
             except AuthApiError as exc:
                 if exc.code == "email_not_confirmed":

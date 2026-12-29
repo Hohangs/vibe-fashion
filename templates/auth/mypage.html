@@ -1,4 +1,5 @@
 <!doctype html>
+{% from '_status_badges.html' import order_status, refund_status %}
 <html lang="ko">
 <head>
     <meta charset="utf-8">
@@ -6,30 +7,195 @@
     <title>마이페이지 | VIBE-FASHION</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    <script src="{{ url_for('static', filename='js/refund.js') }}" defer></script>
 </head>
 <body class="auth-page">
     <header class="site-header">
         <nav class="container navbar" aria-label="메인 메뉴">
             <a class="brand" href="{{ url_for('main.index') }}">VIBE<span>-</span>FASHION<span class="brand-dot">.</span></a>
-            <a class="account-nav-link" href="{{ url_for('main.index') }}">쇼핑 계속하기 ↗</a>
+            <div class="account-nav">
+                <a class="account-nav-link" href="{{ url_for('cart.index') }}">장바구니</a>
+                <a class="account-nav-link" href="{{ url_for('main.index') }}">쇼핑 계속하기 ↗</a>
+            </div>
         </nav>
     </header>
     <main class="auth-main">
-        <section class="auth-card">
-            <h1>마이페이지</h1>
-            <p>{{ user.email }}</p>
-            {% if profile %}
-            <p>이름: {{ profile.full_name or '미등록' }}</p>
-            <p>전화번호: {{ profile.phone or '미등록' }}</p>
-            <p>회원 등급: {{ profile.grade }}</p>
-            {% else %}
-            <p>프로필 정보가 없습니다.</p>
-            {% endif %}
+        <section class="auth-card mypage-card" aria-labelledby="mypage-title">
+            <h1 id="mypage-title">마이페이지</h1>
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+            <p class="auth-alert {{ 'auth-error' if category == 'error' else 'auth-success' }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+            {% endfor %}
+            {% endwith %}
+            <ul class="nav nav-tabs mypage-tabs" role="tablist" aria-label="마이페이지 메뉴">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {{ 'active' if active_tab == 'profile' else '' }}" id="profile-tab" data-bs-toggle="tab" data-bs-target="#profile-panel" type="button" role="tab" aria-controls="profile-panel" aria-selected="{{ 'true' if active_tab == 'profile' else 'false' }}" {% if active_tab != 'profile' %}tabindex="-1"{% endif %}>내 정보</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {{ 'active' if active_tab == 'orders' else '' }}" id="orders-tab" data-bs-toggle="tab" data-bs-target="#orders-panel" type="button" role="tab" aria-controls="orders-panel" aria-selected="{{ 'true' if active_tab == 'orders' else 'false' }}" {% if active_tab != 'orders' %}tabindex="-1"{% endif %}>주문 내역</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {{ 'active' if active_tab == 'refunds' else '' }}" id="refunds-tab" data-bs-toggle="tab" data-bs-target="#refunds-panel" type="button" role="tab" aria-controls="refunds-panel" aria-selected="{{ 'true' if active_tab == 'refunds' else 'false' }}" {% if active_tab != 'refunds' %}tabindex="-1"{% endif %}>환불 내역</button>
+                </li>
+            </ul>
+            <div class="tab-content mypage-content">
+                <section class="tab-pane fade {{ 'show active' if active_tab == 'profile' else '' }}" id="profile-panel" role="tabpanel" aria-labelledby="profile-tab" tabindex="0">
+                    <h2>내 정보</h2>
+                    {% if profile_error %}
+                    <p class="auth-alert auth-error" role="alert">{{ profile_error }}</p>
+                    {% elif profile is none %}
+                    <p>프로필 정보가 없습니다.</p>
+                    {% else %}
+                    <dl class="profile-details">
+                        <div><dt>이메일</dt><dd>{{ profile.email or '미등록' }}</dd></div>
+                        <div><dt>이름</dt><dd>{{ profile.full_name or '미등록' }}</dd></div>
+                        <div><dt>전화번호</dt><dd>{{ profile.phone or '미등록' }}</dd></div>
+                        <div><dt>회원 등급</dt><dd>{{ profile.grade or '미등록' }}</dd></div>
+                    </dl>
+                    {% endif %}
+                    {% if save_error %}<p class="auth-alert auth-error" role="alert">{{ save_error }}</p>{% endif %}
+                    {% if profile is not none %}
+                    <form class="auth-form profile-form" method="post" action="{{ url_for('main.mypage') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label for="full_name">이름 수정</label>
+                        <input id="full_name" name="full_name" type="text" maxlength="100" autocomplete="name" value="{{ form_values.full_name if form_values is not none else (profile.full_name or '') }}">
+                        <label for="phone">전화번호 수정</label>
+                        <input id="phone" name="phone" type="tel" maxlength="30" autocomplete="tel" aria-describedby="phone-help" value="{{ form_values.phone if form_values is not none else (profile.phone or '') }}">
+                        <p id="phone-help" class="auth-hint">숫자와 +, -, 공백, 괄호, 점을 사용할 수 있습니다. 비워두면 미등록으로 저장됩니다.</p>
+                        <button class="auth-submit" type="submit">저장</button>
+                    </form>
+                    {% endif %}
+                    {% if can_change_password %}
+                    <section class="password-section" aria-labelledby="password-title">
+                        <h2 id="password-title">비밀번호 변경</h2>
+                        <form class="auth-form" method="post" action="{{ url_for('main.change_password') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <label for="current_password">현재 비밀번호</label>
+                            <input id="current_password" name="current_password" type="password" autocomplete="current-password" required>
+                            <label for="new_password">새 비밀번호</label>
+                            <input id="new_password" name="new_password" type="password" autocomplete="new-password" minlength="8" aria-describedby="password-help" required>
+                            <label for="new_password_confirm">새 비밀번호 확인</label>
+                            <input id="new_password_confirm" name="new_password_confirm" type="password" autocomplete="new-password" minlength="8" required>
+                            <p id="password-help" class="auth-hint">8자 이상, 숫자와 특수문자를 각각 포함하고 이메일 및 현재 비밀번호와 다르게 입력해 주세요.</p>
+                            <button class="auth-submit" type="submit">비밀번호 변경</button>
+                        </form>
+                    </section>
+                    {% endif %}
+                </section>
+                <section class="tab-pane fade {{ 'show active' if active_tab == 'orders' else '' }}" id="orders-panel" role="tabpanel" aria-labelledby="orders-tab" tabindex="0">
+                    <h2>주문 내역</h2>
+                    {% if orders_error %}
+                    <p class="auth-alert auth-error" role="alert">{{ orders_error }}</p>
+                    {% elif orders %}
+                    <div class="accordion" id="orders-accordion">
+                        {% for order in orders %}
+                        <article class="accordion-item">
+                            <h3 class="accordion-header">
+                                <button class="accordion-button collapsed order-history-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#order-{{ order.id }}" aria-expanded="false" aria-controls="order-{{ order.id }}">
+                                    <span>
+                                        <strong>{{ order.order_number }}</strong> {{ order_status(order.status) }}<br>
+                                        <small>{{ order.display_date }} (KST) · 배송비 포함 {{ order.total_amount|cart_won }}</small>
+                                        <br><small>상세보기</small>
+                                    </span>
+                                </button>
+                            </h3>
+                            <div id="order-{{ order.id }}" class="accordion-collapse collapse" data-bs-parent="#orders-accordion">
+                                <div class="accordion-body">
+                                    <h4>주문 당시 상품</h4>
+                                    {% if order["items"] %}
+                                    <ul class="list-unstyled mb-0">
+                                        {% for item in order["items"] %}
+                                        <li class="order-history-item">
+                                            <strong>{{ item.product_name }}</strong>
+                                            <p>{{ item.color or '옵션 없음' }} / {{ item.size or '옵션 없음' }} · {{ item.quantity }}개</p>
+                                            <p>주문 당시 단가 {{ item.price|cart_won }}</p>
+                                        </li>
+                                        {% endfor %}
+                                    </ul>
+                                    {% else %}<p>주문 상품 내역이 없습니다.</p>{% endif %}
+                                    {% if order.status == 'paid' %}<a class="order-receipt-link" href="{{ url_for('order.complete', order_id=order.id) }}">주문 완료 화면</a>{% endif %}
+                                    {% if order.status == 'delivered' %}
+                                        {% if refunds_error %}
+                                        <p class="cart-issue">환불 신청 여부를 확인하지 못했습니다.</p>
+                                        {% elif order.refund_blocked %}
+                                        <p class="cart-issue">이미 환불 신청 내역이 있습니다.</p>
+                                        {% else %}
+                                        <button class="cart-secondary mt-3" type="button" data-bs-toggle="modal" data-bs-target="#refund-modal-{{ order.id }}">{{ '환불 신청 복구' if order.refund_recovery else '환불 신청' }}</button>
+                                        {% endif %}
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </article>
+                        {% endfor %}
+                    </div>
+                    {% for order in orders if order.status == 'delivered' and not refunds_error and not order.refund_blocked %}
+                    <div class="modal fade" id="refund-modal-{{ order.id }}" tabindex="-1" aria-labelledby="refund-title-{{ order.id }}" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content">
+                                <form class="refund-form" action="{{ url_for('order.refund', order_id=order.id) }}" method="post">
+                                    <div class="modal-header">
+                                        <h2 class="modal-title fs-5" id="refund-title-{{ order.id }}">{{ '환불 신청 복구' if order.refund_recovery else '환불 신청' }}</h2>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <p>주문번호: {{ order.order_number }}</p>
+                                        {% if order.refund_recovery %}
+                                        <p class="auth-alert auth-error">이전에 저장된 신청을 같은 사유로 복구합니다. 사유는 변경할 수 없습니다.</p>
+                                        <input type="hidden" name="category" value="{{ order.refund_recovery.category }}">
+                                        {% endif %}
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <label class="form-label" for="refund-category-{{ order.id }}">환불 사유</label>
+                                        <select class="form-select refund-category" id="refund-category-{{ order.id }}" {% if not order.refund_recovery %}name="category"{% else %}disabled{% endif %} required>
+                                            <option value="">선택해 주세요</option>
+                                            {% for category in refund_categories %}
+                                            <option value="{{ category }}" data-amount="{{ (order.refund_full if category in shipping_refund_categories else order.refund_goods)|cart_won }}" {% if order.refund_recovery and order.refund_recovery.category == category %}selected{% endif %}>{{ category }}</option>
+                                            {% endfor %}
+                                        </select>
+                                        <p class="mt-3">예상 환불 금액: <strong class="refund-amount" aria-live="polite">사유를 선택해 주세요.</strong></p>
+                                        <p class="auth-hint refund-hint">상품불량·배송오류만 배송비를 포함합니다. 실제 금액은 서버에서 다시 계산합니다.</p>
+                                        <label class="form-label" for="refund-reason-{{ order.id }}">상세 사유</label>
+                                        <textarea class="form-control refund-reason" id="refund-reason-{{ order.id }}" name="reason" rows="4" maxlength="1000" required {% if order.refund_recovery %}readonly{% endif %}>{{ order.refund_recovery.reason if order.refund_recovery else '' }}</textarea>
+                                        <p class="mt-3 mb-0">실습용 신청이며 실제 환불은 이루어지지 않습니다.</p>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="cart-secondary" data-bs-dismiss="modal">취소</button>
+                                        <button type="submit" class="auth-submit">{{ '신청 복구' if order.refund_recovery else '신청하기' }}</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <p>아직 주문 내역이 없습니다.</p>
+                    {% endif %}
+                </section>
+                <section class="tab-pane fade {{ 'show active' if active_tab == 'refunds' else '' }}" id="refunds-panel" role="tabpanel" aria-labelledby="refunds-tab" tabindex="0">
+                    <h2>환불 내역</h2>
+                    {% if refunds_error %}
+                    <p class="auth-alert auth-error" role="alert">{{ refunds_error }}</p>
+                    {% elif refunds %}
+                    <ul class="list-unstyled">
+                        {% for refund in refunds %}
+                        <li class="order-history-item border-bottom">
+                            <strong>{{ refund.parent_order.order_number if refund.parent_order else '주문 정보 확인 불가' }}</strong>
+                            {{ refund_status(refund.status) }}
+                            <p>신청일 {{ refund.display_date }} (KST)</p>
+                            <p>환불 금액 {{ refund.amount|cart_won }}</p>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p>아직 환불 내역이 없습니다.</p>
+                    {% endif %}
+                </section>
+            </div>
             <form method="post" action="{{ url_for('auth.logout') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="auth-submit" type="submit">로그아웃</button>
             </form>
         </section>
     </main>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
